@@ -12,7 +12,8 @@
 |--------|-------------|------|----------|---------|
 | keck-agent | keck-controller | 8080 | TCP/HTTP | Report ingestion |
 | prometheus | keck-controller | 8080 | TCP/HTTP | Metrics scraping (/metrics) |
-| prometheus | keck-agent | 9100 | TCP/HTTP | Agent health check |
+| prometheus | keck-agent | 9100 | TCP/HTTP | Agent health + /metrics |
+| keck-operator | keck-controller | 8080 | TCP/HTTP | PowerBudget namespace queries |
 | openshift-console | keck-controller | 9443 | TCP/HTTPS | UI plugin proxy |
 | keck-agent | kube-apiserver | 6443 | TCP/HTTPS | Pod metadata lookup |
 | keck-agent | BMC/iDRAC | 443 | TCP/HTTPS | Redfish power data (optional) |
@@ -158,7 +159,7 @@ Keck creates a PrometheusRule with these alerts:
 
 ## Metrics Reference
 
-All metrics are exposed on the controller at `GET :8080/metrics`.
+Controller metrics are at `GET :8080/metrics`. Agent metrics are at `GET :9100/metrics` on each node (ServiceMonitor `keck-agent`).
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
@@ -170,6 +171,11 @@ All metrics are exposed on the controller at `GET :8080/metrics`.
 | keck_agent_report_total | Counter | node | Total reports received |
 | keck_pod_count | Gauge | -- | Number of pods with power data |
 | keck_node_count | Gauge | -- | Number of reporting nodes |
+| keck_agent_node_power_watts | Gauge | component | Per-node power from the agent (cpu/memory/gpu/platform/idle) |
+| keck_agent_pod_power_watts | Gauge | namespace, pod, component | Per-pod power from the agent |
+| keck_agent_namespace_power_watts | Gauge | namespace, component | Per-namespace power on this node |
+| keck_agent_reconciliation_error_ratio | Gauge | -- | PSU vs component error ratio |
+| keck_agent_attribution_method | Gauge | method | Active attribution model (1 = in use) |
 
 ## Uninstalling
 

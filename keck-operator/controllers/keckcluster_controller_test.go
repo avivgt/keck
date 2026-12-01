@@ -431,6 +431,38 @@ func TestReconcileCreatesControllerService(t *testing.T) {
 	}
 }
 
+func TestReconcileCreatesAgentService(t *testing.T) {
+	scheme := newScheme()
+	keck := newKeckCluster("test-cluster")
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: keckNamespace}}
+
+	client := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(keck, ns).
+		WithStatusSubresource(keck).
+		Build()
+
+	reconciler := &KeckClusterReconciler{Client: client, Scheme: scheme}
+	ctx := context.Background()
+
+	err := reconciler.ensureAgentService(ctx, keck)
+	if err != nil {
+		t.Fatalf("ensureAgentService failed: %v", err)
+	}
+
+	svc := &corev1.Service{}
+	err = client.Get(ctx, types.NamespacedName{Name: "keck-agent", Namespace: keckNamespace}, svc)
+	if err != nil {
+		t.Fatalf("agent Service not created: %v", err)
+	}
+	if svc.Spec.ClusterIP != corev1.ClusterIPNone {
+		t.Errorf("expected headless service, ClusterIP=%s", svc.Spec.ClusterIP)
+	}
+	if len(svc.Spec.Ports) != 1 || svc.Spec.Ports[0].Name != "metrics" || svc.Spec.Ports[0].Port != 9100 {
+		t.Errorf("expected metrics:9100, got %+v", svc.Spec.Ports)
+	}
+}
+
 func TestDaemonSetWithRedfish(t *testing.T) {
 	scheme := newScheme()
 	keck := newKeckCluster("test-cluster")

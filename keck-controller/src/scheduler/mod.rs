@@ -297,6 +297,7 @@ mod tests {
             memory_source: "estimated".into(),
             cpu_reading_type: "estimated".into(),
             sources: vec![],
+            metering_method: "keck".into(),
         }
     }
 
@@ -318,6 +319,7 @@ mod tests {
             workload_kind: String::new(),
             workload_category: "application".into(),
             labels: std::collections::HashMap::new(),
+            metering_method: "keck".into(),
         }
     }
 

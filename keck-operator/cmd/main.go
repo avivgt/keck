@@ -59,8 +59,10 @@ func main() {
 	}
 
 	if err := (&controllers.PowerBudgetReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
+		Client:  mgr.GetClient(),
+		Scheme:  mgr.GetScheme(),
+		Querier: controllers.NewControllerPowerClientFromEnv(),
+		Alerter: &controllers.HTTPAlerter{},
 	}).SetupWithManager(mgr); err != nil {
 		logger.Error(err, "unable to create PowerBudget controller")
 		os.Exit(1)

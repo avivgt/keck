@@ -94,9 +94,11 @@ Agent (per node)                    Controller (per cluster)         UI
 
 ## Environment Variables
 
-Agent: `KECK_CONTROLLER_URL`, `KECK_INTERVAL_SECS`, `KECK_API_KEY`, `KECK_AUTO_TUNE`, `KECK_ALPHA`, `KECK_BETA`, `KECK_CAPTURED_LABELS`, `DCGM_EXPORTER_URL`, `NODE_NAME`.
+Agent: `KECK_CONTROLLER_URL`, `KECK_INTERVAL_SECS`, `KECK_API_KEY`, `KECK_AUTO_TUNE`, `KECK_ALPHA`, `KECK_BETA`, `KECK_CAPTURED_LABELS`, `DCGM_EXPORTER_URL`, `NODE_NAME`, `KECK_PROFILE` (`full` exposes process-level metrics).
 
 Controller: `KECK_API_KEY`, `KECK_CORS_ORIGIN`.
+
+Operator: `KECK_CONTROLLER_URL` (default `http://keck-controller.keck-system.svc:8080`), `KECK_API_KEY`.
 
 ## Testing Patterns
 
@@ -104,4 +106,4 @@ Rust tests use `#[cfg(test)]` modules within each source file. The controller te
 
 Go operator tests use the standard `testing` package with controller-runtime's `fake` client.
 
-There are 179 unit tests across all components (162 Rust, 17 Go). No external test infrastructure is required -- all tests run with `cargo test` / `go test`.
+No external test infrastructure is required -- all tests run with `cargo test` / `go test`. Agent eBPF tests require Linux.

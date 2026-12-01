@@ -26,7 +26,7 @@ use tower_http::cors::CorsLayer;
 use tokio::sync::RwLock;
 
 use crate::aggregator::{AgentReport, ClusterAggregator};
-use crate::metrics::{self, ComponentLabel, NamespaceComponentLabel, NodeLabel, Metrics};
+use crate::metrics::{ComponentLabel, NamespaceComponentLabel, NodeLabel, Metrics};
 
 /// Shared state: aggregator + optional API key for report auth.
 #[derive(Clone)]

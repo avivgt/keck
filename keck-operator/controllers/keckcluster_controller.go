@@ -148,6 +148,12 @@ func (r *KeckClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return ctrl.Result{}, fmt.Errorf("ensuring controller Service: %w", err)
 	}
 
+	// Ensure agent Service for Prometheus scraping of /metrics
+	if err := r.ensureAgentService(ctx, &keck); err != nil {
+		r.event(&keck, "Warning", "ReconcileFailed", "Failed to ensure agent Service: "+err.Error())
+		return ctrl.Result{}, fmt.Errorf("ensuring agent Service: %w", err)
+	}
+
 	// Ensure ServiceMonitor for Prometheus scraping (best-effort, skip if CRD not installed)
 	if err := r.ensureServiceMonitor(ctx); err != nil {
 		logger.V(1).Info("ServiceMonitor not created (monitoring CRD may not be installed)", "error", err)
@@ -843,6 +849,38 @@ func (r *KeckClusterReconciler) ensureControllerService(ctx context.Context, kec
 	return r.Update(ctx, existing)
 }
 
+func (r *KeckClusterReconciler) ensureAgentService(ctx context.Context, keck *keckv1alpha1.KeckCluster) error {
+	svc := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "keck-agent",
+			Namespace: keckNamespace,
+			Labels:    agentLabels(),
+		},
+		Spec: corev1.ServiceSpec{
+			ClusterIP: corev1.ClusterIPNone,
+			Selector: map[string]string{
+				"app.kubernetes.io/name":      "keck-agent",
+				"app.kubernetes.io/component": "agent",
+			},
+			Ports: []corev1.ServicePort{
+				{Name: "metrics", Port: 9100, Protocol: corev1.ProtocolTCP},
+			},
+		},
+	}
+
+	existing := &corev1.Service{}
+	err := r.Get(ctx, types.NamespacedName{Name: svc.Name, Namespace: svc.Namespace}, existing)
+	if errors.IsNotFound(err) {
+		return r.Create(ctx, svc)
+	}
+	if err != nil {
+		return err
+	}
+	existing.Spec.Ports = svc.Spec.Ports
+	existing.Spec.Selector = svc.Spec.Selector
+	return r.Update(ctx, existing)
+}
+
 func (r *KeckClusterReconciler) ensurePDB(ctx context.Context) error {
 	minAvailable := intstr.FromInt32(1)
 	pdb := &policyv1.PodDisruptionBudget{
@@ -899,6 +937,21 @@ func (r *KeckClusterReconciler) ensureNetworkPolicy(ctx context.Context) error {
 							PodSelector: &metav1.LabelSelector{
 								MatchLabels: map[string]string{
 									"app.kubernetes.io/name": "keck-agent",
+								},
+							},
+						},
+					},
+					Ports: []networkingv1.NetworkPolicyPort{
+						{Port: &intstr.IntOrString{Type: intstr.Int, IntVal: 8080}, Protocol: &tcpProtocol},
+					},
+				},
+				{
+					// Operator -> controller (PowerBudget namespace queries)
+					From: []networkingv1.NetworkPolicyPeer{
+						{
+							PodSelector: &metav1.LabelSelector{
+								MatchLabels: map[string]string{
+									"control-plane": "keck-operator",
 								},
 							},
 						},
@@ -998,7 +1051,43 @@ func (r *KeckClusterReconciler) ensureServiceMonitor(ctx context.Context) error 
 	existing.SetGroupVersionKind(sm.GroupVersionKind())
 	err := r.Get(ctx, types.NamespacedName{Name: sm.GetName(), Namespace: sm.GetNamespace()}, existing)
 	if errors.IsNotFound(err) {
-		return r.Create(ctx, sm)
+		if err := r.Create(ctx, sm); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+
+	agentSM := &unstructured.Unstructured{}
+	agentSM.SetGroupVersionKind(schema.GroupVersionKind{
+		Group:   "monitoring.coreos.com",
+		Version: "v1",
+		Kind:    "ServiceMonitor",
+	})
+	agentSM.SetName("keck-agent")
+	agentSM.SetNamespace(keckNamespace)
+	agentSM.SetLabels(commonLabels())
+	agentSM.Object["spec"] = map[string]interface{}{
+		"selector": map[string]interface{}{
+			"matchLabels": map[string]interface{}{
+				"app.kubernetes.io/name":      "keck-agent",
+				"app.kubernetes.io/component": "agent",
+			},
+		},
+		"endpoints": []interface{}{
+			map[string]interface{}{
+				"port":     "metrics",
+				"path":     "/metrics",
+				"interval": "15s",
+			},
+		},
+	}
+
+	existingAgent := &unstructured.Unstructured{}
+	existingAgent.SetGroupVersionKind(agentSM.GroupVersionKind())
+	err = r.Get(ctx, types.NamespacedName{Name: agentSM.GetName(), Namespace: agentSM.GetNamespace()}, existingAgent)
+	if errors.IsNotFound(err) {
+		return r.Create(ctx, agentSM)
 	}
 	return err
 }

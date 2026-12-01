@@ -14,16 +14,20 @@ mod attribution;
 mod ebpf;
 mod hardware;
 mod k8s;
+mod output;
 mod perf_counters;
 
 use std::collections::HashMap;
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use log::{info, warn};
 use serde::Serialize;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+use output::{AgentMetrics, PodMetric, PrometheusExporter, http_response, request_path};
 
 use ebpf::EbpfObserver;
 use hardware::{Component, PowerSource, discover_sources, procfs_root};
@@ -111,6 +115,18 @@ impl PodPowerReport {
     }
 }
 
+fn report_pods_to_metrics(pods: &[PodPowerReport]) -> Vec<PodMetric> {
+    pods.iter()
+        .map(|p| PodMetric {
+            namespace: p.namespace.clone(),
+            name: p.pod_name.clone(),
+            cpu_uw: p.cpu_uw,
+            memory_uw: p.memory_uw,
+            gpu_uw: p.gpu_uw,
+        })
+        .collect()
+}
+
 // ─── Main ────────────────────────────────────────────────────────
 
 #[tokio::main]
@@ -131,32 +147,46 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let healthy = Arc::new(AtomicBool::new(false));
+    let expose_process_metrics = std::env::var("KECK_PROFILE").ok().as_deref() == Some("full");
+    let exporter = Arc::new(Mutex::new(PrometheusExporter::new(expose_process_metrics)));
 
-    // Spawn /healthz server on port 9100 for liveness/readiness probes
+    // Spawn /healthz and /metrics on port 9100
     {
         let healthy = healthy.clone();
+        let exporter = exporter.clone();
         tokio::spawn(async move {
             let listener = match tokio::net::TcpListener::bind("0.0.0.0:9100").await {
                 Ok(l) => l,
                 Err(e) => {
-                    log::warn!("Failed to bind healthz listener on :9100: {}", e);
+                    log::warn!("Failed to bind metrics listener on :9100: {}", e);
                     return;
                 }
             };
-            log::info!("Health check listening on :9100/healthz");
+            log::info!("Agent HTTP listening on :9100 (/healthz, /metrics)");
             loop {
                 if let Ok((mut stream, _)) = listener.accept().await {
+                    let mut buf = [0u8; 1024];
+                    let n = stream.read(&mut buf).await.unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let path = request_path(&req);
                     let is_healthy = healthy.load(Ordering::Relaxed);
-                    let (status, body) = if is_healthy {
-                        ("200 OK", "ok")
+                    let metrics_body = exporter
+                        .lock()
+                        .map(|e| e.render())
+                        .unwrap_or_else(|_| "# lock poisoned\n".into());
+                    let (code, content_type, body) = http_response(path, is_healthy, &metrics_body);
+                    let reason = if code == 200 {
+                        "OK"
+                    } else if code == 503 {
+                        "Service Unavailable"
                     } else {
-                        ("503 Service Unavailable", "not ready")
+                        "Not Found"
                     };
                     let resp = format!(
-                        "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        status, body.len(), body
+                        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        code, reason, content_type, body.len(), body
                     );
-                    let _ = tokio::io::AsyncWriteExt::write_all(&mut stream, resp.as_bytes()).await;
+                    let _ = stream.write_all(resp.as_bytes()).await;
                 }
             }
         });
@@ -583,6 +613,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 power_uw: *power,
             }
         }).collect();
+
+        let attribution_method = if cpu_type == "estimated" {
+            "FrequencyWeighted"
+        } else {
+            "CpuTimeRatio"
+        };
+        if let Ok(mut exp) = exporter.lock() {
+            exp.update(AgentMetrics {
+                cpu_uw,
+                memory_uw: mem_uw,
+                gpu_uw,
+                platform_uw,
+                idle_uw,
+                error_ratio,
+                attribution_method: attribution_method.to_string(),
+                pods: report_pods_to_metrics(&pods),
+            });
+        }
 
         let report = AgentReport {
             node: NodePowerReport {

@@ -413,10 +413,10 @@ oc get console.operator.openshift.io cluster -o jsonpath='{.spec.plugins}'
 
 ## Step 6: Configure Power Budgets (Optional)
 
-> **Note:** PowerBudget enforcement is not yet implemented. The CRD can be
-> created to define budget intent, but the status columns (CURRENT, USAGE,
-> EXCEEDED) will show zero values. The reconciler does not yet query the
-> controller for actual power usage. This will be implemented in a future release.
+PowerBudget status (`currentWatts`, `usagePercent`, `exceeded`) is populated
+from the controller's namespace power every 30 seconds. Action `alert` POSTs
+`spec.alertWebhook` when the budget is exceeded. `throttle` and `reject` still
+require the scheduler extender.
 
 ### Per-Namespace Budget
 
@@ -443,33 +443,16 @@ oc apply -f keck-operator/config/samples/powerprofile.yaml
 oc get powerprofiles
 ```
 
-## Step 7: Prometheus Integration (Not Yet Available)
+## Step 7: Prometheus Integration
 
-> **Note:** The agent Prometheus /metrics endpoint is not yet implemented.
-> Port 9100 is declared on the agent pods but currently serves no metrics.
-> A ServiceMonitor created now will scrape empty responses. Prometheus
-> metrics export is on the roadmap -- see the README for details.
-
-<!--
-When implemented, create a ServiceMonitor:
+The operator creates ServiceMonitors for the controller (`:8080/metrics`) and
+the agent DaemonSet (`:9100/metrics`) when the Prometheus Operator CRDs are
+installed. Verify:
 
 ```bash
-cat <<'EOF' | oc apply -f -
-apiVersion: monitoring.coreos.com/v1
-kind: ServiceMonitor
-metadata:
-  name: keck-agent
-  namespace: keck-system
-spec:
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: keck-agent
-  endpoints:
-    - port: metrics
-      interval: 15s
-EOF
+oc get servicemonitor -n keck-system
+oc get prometheusrule -n keck-system
 ```
--->
 
 ## Rebuilding After Code Changes
 

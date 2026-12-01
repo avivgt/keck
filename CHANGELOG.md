@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Agent Prometheus /metrics on :9100 (node, pod, namespace gauges) plus headless Service and ServiceMonitor
+- PowerBudget reconciler queries keck-controller for live namespace watts, requeues every 30s, and POSTs alert webhooks
+- `scripts/benchmark-overhead.sh` for agent CPU/memory and Keck vs Kepler snapshots
 - Liveness and readiness probes for agent and controller pods
 - Prometheus /metrics endpoint on the controller with cluster/namespace/node power gauges
 - PrometheusRule with KeckControllerDown, KeckAgentNotReporting, KeckHighErrorRatio, KeckNoPowerData alerts

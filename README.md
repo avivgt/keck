@@ -282,11 +282,12 @@ Working:
 - [x] Per-process CPU attribution (/proc + eBPF frequency weighting)
 - [x] Per-process memory attribution (PSS + LLC misses, cached reads)
 - [x] Kepler side-by-side comparison and toggle in UI
-- [x] 179 unit tests across all components (162 Rust, 17 Go)
+- [x] Prometheus /metrics on controller and agent, ServiceMonitor, PrometheusRule
+- [x] Liveness and readiness probes on agent and controller
+- [x] PowerBudget status from live controller namespace power (alert webhook)
+- [x] Unit tests across all components (Rust `cargo test --workspace`, Go `go test ./...`)
 
 Not yet implemented:
-- [ ] Prometheus /metrics endpoint (exporter skeleton exists)
-- [ ] PowerBudget enforcement (CRD exists, reconciler needs controller API query)
 - [ ] PowerProfile per-node controller (CRD exists, no reconciler)
 - [ ] Power-aware scheduler extender (scoring logic tested, HTTP server needed)
 - [ ] Carbon intensity API integration (static fallback only)
@@ -299,17 +300,12 @@ Not yet implemented:
 
 ### Near-term
 
-**Prometheus metrics export** -- Implement /metrics on the controller exposing
-cluster, namespace, node, and pod power gauges. Create ServiceMonitor and
-PrometheusRule with basic alerts (agent down, controller down, high error ratio).
+**Overhead and accuracy numbers** -- Run `scripts/benchmark-overhead.sh` on the
+lab cluster, record agent CPU/memory, and publish a Keck vs Kepler comparison
+from `/api/v1/cluster?method=kepler`.
 
-**Health probes** -- Add liveness and readiness probes to agent and controller
-pods. The controller already serves /healthz; the agent needs a minimal HTTP
-endpoint.
-
-**PowerBudget enforcement** -- Wire the PowerBudget reconciler to query the
-controller REST API for current namespace power. Populate status with real
-usage data.
+**PowerBudget scheduler actions** -- `throttle` and `reject` still need the
+scheduler extender HTTP server. Status and `alert` webhooks are live.
 
 ### Medium-term
 
