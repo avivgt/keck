@@ -1,11 +1,11 @@
 # Register Keck as an OpenShift console dynamic plugin.
-# This makes "Power Management" appear in the OpenShift console navigation.
+# This makes "Power Consumption" appear in the OpenShift console navigation.
 apiVersion: console.openshift.io/v1
 kind: ConsolePlugin
 metadata:
   name: keck-power-management
 spec:
-  displayName: Power Management
+  displayName: Power Consumption
   backend:
     type: Service
     service:

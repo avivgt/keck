@@ -16,3 +16,7 @@ Thumbs.db
 
 # eBPF build artifacts
 keck-agent/src/bpf/
+
+# UI build artifacts
+keck-ui/node_modules/
+keck-ui/dist/

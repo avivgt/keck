@@ -90,7 +90,7 @@ Dynamic Console Plugin that adds "Power Consumption" to the OpenShift console na
 - Cluster overview with power breakdown by component
 - Per-namespace, per-node, per-pod views
 - Kepler side-by-side comparison (toggle between Keck and Kepler attribution)
-- PatternFly 5 + React, no separate URL needed
+- PatternFly 6 + React 18, no separate URL needed
 
 ## Project Structure
 
@@ -282,7 +282,7 @@ Working:
 - [x] Per-process CPU attribution (/proc + eBPF frequency weighting)
 - [x] Per-process memory attribution (PSS + LLC misses, cached reads)
 - [x] Kepler side-by-side comparison and toggle in UI
-- [x] 158 unit tests across all components
+- [x] 179 unit tests across all components (162 Rust, 17 Go)
 
 Not yet implemented:
 - [ ] Prometheus /metrics endpoint (exporter skeleton exists)

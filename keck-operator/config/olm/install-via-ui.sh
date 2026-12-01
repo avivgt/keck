@@ -68,7 +68,7 @@ metadata:
 spec:
   sourceType: grpc
   image: quay.io/aguetta/keck-catalog:latest
-  displayName: Keck Power Management
+  displayName: Keck Power Consumption
   publisher: Keck Project
   updateStrategy:
     registryPoll:

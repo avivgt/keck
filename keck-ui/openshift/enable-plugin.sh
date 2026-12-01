@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Enable the Keck Power Management plugin in the OpenShift console.
+# Enable the Keck Power Consumption plugin in the OpenShift console.
 # Run this after deploying the plugin manifests.
 #
 # This patches the console operator to load our plugin.
@@ -27,4 +27,4 @@ oc patch console.operator.openshift.io cluster \
   --patch "[{\"op\": \"add\", \"path\": \"/spec/plugins/-\", \"value\": \"$PLUGIN_NAME\"}]"
 
 echo "Plugin enabled. The console will reload automatically."
-echo "Look for 'Power Management' in the left navigation."
+echo "Look for 'Power Consumption' in the left navigation."

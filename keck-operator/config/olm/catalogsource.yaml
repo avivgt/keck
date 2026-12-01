@@ -6,7 +6,7 @@ metadata:
 spec:
   sourceType: grpc
   image: CATALOG_IMG_PLACEHOLDER
-  displayName: Keck Power Management
+  displayName: Keck Power Consumption
   publisher: Keck Project
   updateStrategy:
     registryPoll:

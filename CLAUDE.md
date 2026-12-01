@@ -55,7 +55,7 @@ Four layers, three languages:
 - OLM bundle at `keck-operator/bundle/`.
 
 **TypeScript UI** (`keck-ui/`):
-- OpenShift Dynamic Console Plugin using PatternFly 5 + React 17.
+- OpenShift Dynamic Console Plugin using PatternFly 6 + React 18.
 - Tabs: Cluster Overview, Namespaces, Nodes, Pods, Applications.
 - Talks to keck-controller REST API. Shared polling via `usePolling` hook.
 
@@ -104,4 +104,4 @@ Rust tests use `#[cfg(test)]` modules within each source file. The controller te
 
 Go operator tests use the standard `testing` package with controller-runtime's `fake` client.
 
-There are 139+ tests across all components. No external test infrastructure is required -- all tests run with `cargo test` / `go test`.
+There are 179 unit tests across all components (162 Rust, 17 Go). No external test infrastructure is required -- all tests run with `cargo test` / `go test`.
